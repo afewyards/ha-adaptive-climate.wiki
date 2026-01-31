@@ -48,24 +48,34 @@ After auto-apply, the system enters a 5-cycle validation window:
 | **Drift** | 50% max | PID values can't exceed 1.5× physics baseline |
 | **Seasonal Shift** | 7 days | Blocked after large outdoor temperature shift |
 
-## Heating-Type Thresholds
+## Unified Learning Tiers
 
-Slow systems (high thermal mass) require higher confidence because mistakes are costly to recover from. Thresholds increase after first application to ensure subsequent changes are well-justified.
+Auto-apply uses the same tier system as learning status and night setback. Thresholds scale by heating type to account for thermal mass differences.
 
-| Heating Type | First Apply | Subsequent | Min Cycles | Cooldown (Time) | Cooldown (Cycles) |
-|--------------|-------------|------------|------------|-----------------|-------------------|
-| `floor_hydronic` | 80% | 90% | 8 (then 16) | 96h (4 days) | 15 cycles |
-| `radiator` | 70% | 85% | 7 (then 14) | 72h (3 days) | 12 cycles |
-| `convector` | 60% | 80% | 6 (then 12) | 48h (2 days) | 10 cycles |
-| `forced_air` | 60% | 80% | 6 (then 12) | 36h (1.5 days) | 8 cycles |
+| Heating Type | Tier 1 (stable) | Tier 2 (tuned) | Tier 3 (optimized) |
+|--------------|-----------------|----------------|-------------------|
+| `floor_hydronic` | 32% | 56% | 95% |
+| `radiator` | 36% | 63% | 95% |
+| `convector` | 40% | 70% | 95% |
+| `forced_air` | 44% | 77% | 95% |
 
-### Threshold Definitions
+### Tier-Based Gating
 
-- **First Apply**: Required confidence for first-ever auto-apply (no prior auto-apply history)
-- **Subsequent**: Required confidence after previous auto-applies (higher bar for safety)
+- **First Auto-Apply**: Requires **Tier 2 (tuned)** status or higher
+- **Subsequent Auto-Applies**: Requires **Tier 3 (optimized)** status
+
+This ensures the system is well-tuned before any automatic changes, and requires very high confidence for ongoing refinements.
+
+### Additional Requirements
+
+| Heating Type | Min Cycles | Cooldown (Time) | Cooldown (Cycles) |
+|--------------|------------|-----------------|-------------------|
+| `floor_hydronic` | 8 | 96h (4 days) | 15 cycles |
+| `radiator` | 7 | 72h (3 days) | 12 cycles |
+| `convector` | 6 | 48h (2 days) | 10 cycles |
+| `forced_air` | 6 | 36h (1.5 days) | 8 cycles |
+
 - **Min Cycles**: Minimum learning cycles before auto-apply can trigger
-  - Value in parentheses shows requirement after first apply (2x multiplier)
-  - Subsequent learning requires more data for higher confidence
 - **Cooldown (Time)**: Minimum hours between auto-applies (gate 1)
 - **Cooldown (Cycles)**: Minimum cycles between auto-applies (gate 2)
   - **BOTH gates must be satisfied** (hybrid rate limiting)
@@ -116,7 +126,7 @@ With auto-apply disabled, use `adaptive_climate.apply_adaptive_pid` service to m
 | `auto_apply_count` | Number of times PID has been auto-applied (heating mode) |
 | `validation_mode` | `true` when validating newly applied PID |
 | `convergence_confidence_pct` | Current confidence level (0-100%) |
-| `learning_status` | Current learning state: collecting, stable, or optimized |
+| `learning_status` | Current learning tier: collecting, stable, tuned, or optimized |
 | `cycles_collected` | Number of complete cycles observed |
 | `pid_history` | Last 10 PID configurations with timestamps and reasons |
 
@@ -190,9 +200,9 @@ These adjustments use PID change reasons `undershoot_ki_boost` and `chronic_appr
 
 ### Auto-Apply Not Triggering
 
-1. Check `convergence_confidence_pct` attribute (requires `debug: true`) - must reach threshold
-   - First apply: 60-80% depending on heating type
-   - Subsequent: 80-90% depending on heating type
+1. Check `learning_status` attribute - must reach required tier
+   - First apply: requires "tuned" status (Tier 2)
+   - Subsequent: requires "optimized" status (Tier 3 / 95%)
 2. Verify `auto_apply_pid_enabled` is `true`
 3. Check if safety limits are hit:
    - `auto_apply_count` near 5 (seasonal) or 20 (lifetime)
