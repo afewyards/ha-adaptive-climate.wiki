@@ -234,16 +234,100 @@ adaptive_climate:
   chronic_approach_historic_scan: false  # Enable scan of existing cycles on startup
 ```
 
+## Weighted Cycle Learning
+
+Cycles are weighted by difficulty to prevent premature "tuned" status from maintenance-only operation. This ensures the system has proven itself under challenging conditions before declaring convergence.
+
+### Cycle Classification
+
+- **Recovery cycles**: Starting delta ≥ threshold (must heat significantly to reach setpoint)
+- **Maintenance cycles**: Starting delta < threshold (already near setpoint, just maintaining)
+
+Recovery thresholds vary by heating type and learning status:
+
+| Type | Collecting | Stable+ |
+|------|-----------|---------|
+| floor_hydronic | 0.5°C | 0.8°C |
+| radiator | 0.3°C | 0.5°C |
+| convector | 0.3°C | 0.3°C |
+| forced_air | 0.3°C | 0.3°C |
+
+### Weight Calculation
+
+Cycle weight determines confidence contribution:
+
+```
+weight = (base × delta_multiplier × outcome_factor) + bonuses
+```
+
+| Factor | Value |
+|--------|-------|
+| **Base weight** | 1.0 (recovery) or 0.3 (maintenance) |
+| **Delta multiplier** | 1.0 + (delta - threshold) × 0.5, capped at 2.0 |
+| **Outcome: clean** | 1.0 |
+| **Outcome: overshoot** | 0.7 |
+| **Outcome: undershoot** | 0.5 |
+| **Bonus: duty >60%** | +0.15 |
+| **Bonus: outdoor <5°C** | +0.15 |
+| **Bonus: night setback recovery** | +0.2 |
+
+### Confidence Caps
+
+Passive sources (maintenance cycles, heating rate learning) are capped to prevent false confidence:
+
+| Type | Maintenance Cap | Heating Rate Cap |
+|------|-----------------|------------------|
+| floor_hydronic | 25% | 30% |
+| radiator | 30% | 20% |
+| convector | 35% | 10% |
+| forced_air | 35% | 5% |
+
+### Recovery Cycle Requirements
+
+Tier progression requires minimum recovery cycles, not just confidence percentage:
+
+| Type | Stable (Tier 1) | Tuned (Tier 2) |
+|------|-----------------|----------------|
+| floor_hydronic | 12 cycles | 20 cycles |
+| radiator | 8 cycles | 15 cycles |
+| convector | 6 cycles | 12 cycles |
+| forced_air | 6 cycles | 10 cycles |
+
+### Extended Settling Windows
+
+Settling observation windows vary by thermal mass:
+
+| Type | Settling Window |
+|------|-----------------|
+| floor_hydronic | 60 min |
+| radiator | 30 min |
+| convector | 15 min |
+| forced_air | 10 min |
+
+### Auto-Learning Setback
+
+For zones stuck at the maintenance confidence cap without user-configured night setback:
+
+- **Trigger**: After 7 consecutive days at maintenance cap
+- **Action**: Apply 0.5°C setback during 3-5am window
+- **Cooldown**: 7 days between activations
+- **Disabled when**: User has night setback configured, or learning reaches "tuned" status
+
+This generates recovery cycles to help systems that only experience maintenance-level temperature deltas.
+
+---
+
 ## Convergence Confidence
 
 Tracks how well-tuned the system is, used to scale learning rates and gate auto-apply.
 
 ### Confidence Tracking
 
-- **Increases**: +10% per good cycle (meeting all convergence criteria)
+- **Increases**: Weighted by cycle difficulty (recovery cycles contribute more)
 - **Decreases**: -5% per poor cycle
 - **Decays**: -2% per day to account for drift over time
 - **Range**: 0-100%
+- **Caps**: Maintenance and heating rate sources capped by heating type
 
 ### Convergence Criteria (Good Cycle)
 
