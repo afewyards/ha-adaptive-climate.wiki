@@ -36,7 +36,7 @@ These parameters can **only** be configured per climate entity:
 - Setpoint Boost: `setpoint_boost`, `setpoint_boost_factor`, `setpoint_debounce`
 - Night Setback: `night_setback` (entire block)
 - Actuator Wear: `heater_rated_cycles`, `cooler_rated_cycles`
-- Timing: `min_cycle_duration_pid_off`, `min_off_cycle_duration_pid_off`, `control_interval`, `sampling_period`
+- Timing: `min_cycle_duration_pid_off`, `min_off_cycle_duration_pid_off`, `control_interval`, `sampling_period`, `valve_actuation_time`
 - Output: `output_precision`, `output_min`, `output_max`, `output_clamp_low`, `output_clamp_high`
 
 ### Dual-Level Parameters (Domain Default + Entity Override)
@@ -56,6 +56,7 @@ These can be set at domain level as defaults and optionally overridden per entit
 - [Safety Parameters](#safety-parameters)
 - [Adaptive Learning Parameters](#adaptive-learning-parameters)
 - [Floor Construction Parameters](#floor-construction-parameters)
+- [Valve Actuation Time Parameters](#valve-actuation-time-parameters)
 - [Manifold Transport Delay Parameters](#manifold-transport-delay-parameters)
 - [Actuator Wear Parameters](#actuator-wear-parameters)
 - [Preset Mode Parameters](#preset-mode-parameters)
@@ -100,6 +101,7 @@ These can be set at domain level as defaults and optionally overridden per entit
 | `min_cycle_duration_pid_off` | No | - | Min on-time when PID disabled (boost mode) |
 | `min_off_cycle_duration_pid_off` | No | - | Min off-time when PID disabled (boost mode) |
 | `sampling_period` | No | 00:00:00 | PID calculation interval (00:00:00 = on sensor change) |
+| `valve_actuation_time` | No | per type | Motorized valve travel time in seconds (see [Valve Actuation Time](#valve-actuation-time-parameters)) |
 
 ## Temperature Tolerance Parameters
 
@@ -244,6 +246,57 @@ climate:
 ```
 
 See [PID Control - Floor Construction Impact](PID-Control#floor-construction-impact-on-pid) for details on how this affects PID tuning.
+
+## Valve Actuation Time Parameters
+
+Configurable delay for motorized valve travel time. Accounts for the time required for zone valves to fully open or close, which affects PWM timing compensation and cycle tracking.
+
+| Parameter | Required | Default | Description |
+|-----------|----------|---------|-------------|
+| `valve_actuation_time` | No | per heating type | Time in seconds for valve to fully open/close |
+
+### Default Values by Heating Type
+
+| Heating Type | Default (seconds) | Rationale |
+|--------------|-------------------|-----------|
+| `floor_hydronic` | 120 | Slow thermal mass, typically uses thermostatic actuators |
+| `radiator` | 90 | Standard thermostatic radiator valves |
+| `convector` | 0 | Direct control, no motorized valve |
+| `forced_air` | 30 | Fast damper actuators |
+
+### Timing Behavior
+
+The valve actuation time affects several aspects of system operation:
+
+1. **Demand Signaling**: Zone demand is signaled to the central controller only after the valve fully opens, not when the open command is sent. This prevents the main heater from firing before heat can actually flow.
+
+2. **Demand Removal**: Demand is removed when the valve is approximately half-closed, accounting for in-flight heat still in the pipes.
+
+3. **PWM Duty Adjustment**: On-time is extended by half the valve actuation time to compensate for closing delay, ensuring the requested heat delivery is achieved.
+
+4. **Committed Heat Tracking**: For systems with manifold transport delay, tracks heat in-flight through pipes and subtracts from the next cycle's duty calculation.
+
+5. **Overshoot Attribution**: Learning system splits overshoot into "controllable" (PID could have prevented) vs "committed" (unavoidable due to in-flight heat), preventing over-aggressive tuning adjustments.
+
+### Example Configuration
+
+```yaml
+climate:
+  - platform: adaptive_climate
+    name: Living Room UFH
+    heater: switch.ufh_living
+    target_sensor: sensor.temp_living
+    heating_type: floor_hydronic
+    area_m2: 32
+    valve_actuation_time: 150  # Override default 120s for slower actuator
+```
+
+### When to Configure
+
+- **Use default**: Most installations work well with heating-type defaults
+- **Increase**: If you observe demand spikes before valves are ready, or use slow thermal actuators
+- **Decrease**: For fast electronic actuators or direct-control systems
+- **Set to 0**: For systems without motorized valves (e.g., direct pump control)
 
 ## Manifold Transport Delay Parameters
 
