@@ -18,7 +18,7 @@ These parameters can **only** be configured under `adaptive_climate:`:
 - System: `house_energy_rating`, `learning_window_days`, `chronic_approach_historic_scan`, `debug`, `notify_service`, `persistent_notification`
 - Weather: `weather_entity`, `outdoor_sensor`, `wind_speed_sensor`
 - Central Control: `main_heater_switch`, `main_cooler_switch`, `source_startup_delay`, `sync_modes`
-- Multi-Zone: `thermal_groups`, `manifolds`, `auto_mode_switching`
+- Multi-Zone: `thermal_groups`, `manifolds`, `auto_mode_switching`, `zone_timing`, `max_flow` (see [Zone Timing](Multi-Zone-Coordination#zone-timing))
 - Monitoring: `supply_temp_sensor`, `return_temp_sensor`, `flow_rate_sensor`, `volume_meter_entity`, `fallback_flow_rate`, `energy_meter_entity`, `energy_cost_entity`, `supply_temperature`
 - Presets: `away_temp`, `eco_temp`, `boost_temp`, `comfort_temp`, `home_temp`, `activity_temp`, `preset_sync_mode`, `boost_pid_off`
 

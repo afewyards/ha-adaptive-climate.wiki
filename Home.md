@@ -23,7 +23,7 @@ Welcome to the comprehensive documentation for **Adaptive Climate** (v0.47.0) - 
 - **[Physics-Based Initialization](Physics-Based-Initialization)** - Thermal calculations, heating type characteristics, zone properties
 
 ### Advanced Features
-- **[Multi-Zone Coordination](Multi-Zone-Coordination)** - Central heat source control, mode sync, thermal groups, manifold transport delay
+- **[Multi-Zone Coordination](Multi-Zone-Coordination)** - Central heat source control, mode sync, thermal groups, manifold transport delay, zone timing
 - **[Energy Optimization](Energy-Optimization)** - Night setback with predictive preheat, open window detection, humidity-based steam detection, contact sensors, outdoor compensation
 - **[Actuator Wear Tracking](Actuator-Wear-Tracking)** - Cycle counting, maintenance alerts, predictive maintenance
 
